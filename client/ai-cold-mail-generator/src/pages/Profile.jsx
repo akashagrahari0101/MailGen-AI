@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import api from '../utils/api';
-import { useAuth } from '../context/';
+import { useAuth } from '../context/AuthContext.jsx';
 
 import {
     ArrowLeftIcon,
@@ -78,7 +78,7 @@ const Profile = () => {
 
                 setProfile(updatedUser);
 
-                // Keep localStorage and AuthContext in sync
+                // Keep localStorage and  in sync
                 const storedUser = JSON.parse(
                     localStorage.getItem('userInfo') || '{}'
                 );
@@ -93,7 +93,7 @@ const Profile = () => {
                     JSON.stringify(updatedAuthUser)
                 );
 
-                // Update AuthContext without logging out
+                // Update  without logging out
                 // The refresh below is handled through profile state.
 
                 setName(updatedUser.name);

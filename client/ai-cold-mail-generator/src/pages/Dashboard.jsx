@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import api from '../utils/api';
-import { useAuth } from '../context/';
+import { useAuth } from '../context/AuthContext.jsx';
 
 import {
     ClipboardDocumentIcon,
