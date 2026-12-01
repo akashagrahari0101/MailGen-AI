@@ -15,15 +15,48 @@ const aiRoutes = require('./routes/aiRoutes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Allowed frontend origins
+const allowedOrigins = [
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'https://mail-gen-ai-black.vercel.app',
+    'https://mail-gen-ai-git-main-akashagrahari0101.vercel.app'
+];
+
 // CORS Configuration
 app.use(cors({
-    origin: [
-        'http://localhost:5173',
-        process.env.CLIENT_URL
-    ].filter(Boolean),
+    origin: function (origin, callback) {
+
+        // Allow requests without origin (Postman/server-to-server)
+        if (!origin) {
+            return callback(null, true);
+        }
+
+        // Check allowed frontend domains
+        if (
+            allowedOrigins.includes(origin) ||
+            origin === process.env.CLIENT_URL
+        ) {
+            return callback(null, true);
+        }
+
+        console.log('Blocked by CORS:', origin);
+        return callback(new Error('Not allowed by CORS'));
+    },
+
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    methods: [
+        'GET',
+        'POST',
+        'PUT',
+        'PATCH',
+        'DELETE',
+        'OPTIONS'
+    ],
+    allowedHeaders: [
+        'Content-Type',
+        'Authorization'
+    ]
 }));
 
 // Middleware
