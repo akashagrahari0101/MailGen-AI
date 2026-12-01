@@ -1,30 +1,33 @@
-const nodeMailer = require("nodemailer");
+
+const { Resend } = require("resend");
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const sendEmail = async (options) => {
-try{
-        if(!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-        throw new Error("Email configuration is missing");
-    }
-    const transporter = nodeMailer.createTransport({
-        service: 'gmail',
-        auth: {
-            user: process.env.EMAIL_USER,
-            pass: process.env.EMAIL_PASS
+    try {
+        if (!process.env.RESEND_API_KEY) {
+            throw new Error("Resend API key is missing");
         }
-    });
-    const mailOptions = {
-        from: process.env.EMAIL_USER,
-        to: options.to,
-        subject: options.subject,
-        text: options.text,
-        html: `<p>${options.text}</p>` 
-    };
 
-    await transporter.sendMail(mailOptions);
-    console.log(`Email sent to ${options.to}`);
-    }catch(error){
-        console.error(`Error sending email to ${options.to}:`, error);
+        const { data, error } = await resend.emails.send({
+            from: "MailGen AI <onboarding@resend.dev>",
+            to: options.to,
+            subject: options.subject,
+            text: options.text,
+            html: `<p>${options.text}</p>`
+        });
+
+        if (error) {
+            throw new Error(error.message);
+        }
+
+        console.log(`Email sent successfully to ${options.to}`);
+        return data;
+
+    } catch (error) {
+        console.error("EMAIL ERROR:", error.message);
         throw error;
     }
 };
+
 module.exports = sendEmail;
