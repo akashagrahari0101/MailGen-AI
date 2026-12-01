@@ -16,18 +16,30 @@ export const AuthProvider = ({ children }) => {
             } catch (error) {
                 console.error('Invalid user info:', error);
                 localStorage.removeItem('userInfo');
+                localStorage.removeItem('token');
             }
         }
 
         setLoading(false);
     }, []);
 
-    const login = (userData) => {
-        localStorage.setItem('userInfo', JSON.stringify(userData));
-        localStorage.setItem('token', userData.token);
-        setUser(userData);
+    // LOGIN
+    const login = (userData, token) => {
+        const authToken = token || userData.token;
+
+        const userInfo = { ...userData };
+        delete userInfo.token;
+
+        localStorage.setItem('userInfo', JSON.stringify(userInfo));
+        
+        if (authToken) {
+            localStorage.setItem('token', authToken);
+        }
+
+        setUser(userInfo);
     };
 
+    // LOGOUT
     const logout = () => {
         localStorage.removeItem('userInfo');
         localStorage.removeItem('token');

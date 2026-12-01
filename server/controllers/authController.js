@@ -5,7 +5,6 @@ require('dotenv').config({
 
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
-const sendEmail = require('../utils/sendEmail');
 
 // ========================================
 // GENERATE JWT TOKEN
@@ -29,14 +28,7 @@ const generateToken = (id) => {
 };
 
 // ========================================
-// GENERATE OTP
-// ========================================
-const generateOTP = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
-};
-
-// ========================================
-// REGISTER USER
+// REGISTER USER (WITHOUT OTP)
 // ========================================
 exports.registerUser = async (req, res) => {
     try {
@@ -58,60 +50,46 @@ exports.registerUser = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        const existingUser = await User.findOne({
+        let user = await User.findOne({
             email: normalizedEmail
         });
 
-        if (existingUser) {
+        if (user && user.isVerified) {
             return res.status(400).json({
                 success: false,
-                message: existingUser.isVerified
-                    ? 'User already exists. Please login.'
-                    : 'User already registered but not verified. Please use a fresh OTP.'
+                message: 'User already exists. Please login.'
             });
         }
 
-        const otp = generateOTP();
+        if (user) {
+            // Activate existing pending account
+            user.name = name.trim();
+            user.password = password;
+            user.isVerified = true;
+            user.otp = undefined;
+            user.otpExpiry = undefined;
 
-        const user = await User.create({
-            name: name.trim(),
-            email: normalizedEmail,
-            password,
-            otp,
-            otpExpiry: new Date(Date.now() + 10 * 60 * 1000)
-        });
-
-        const message = `Hello ${user.name},
-
-Your AI Cold Mail Generator verification OTP is: ${otp}
-
-This OTP is valid for 10 minutes.
-
-Please do not share this OTP with anyone.`;
-
-        try {
-            await sendEmail({
-                to: user.email,
-                subject: 'AI Cold Mail Generator - Email Verification',
-                text: message
-            });
-
-        } catch (emailError) {
-            await User.findByIdAndDelete(user._id);
-
-            console.error('EMAIL ERROR:', emailError.message);
-
-            return res.status(500).json({
-                success: false,
-                message: 'Unable to send verification email'
+            await user.save();
+        } else {
+            user = await User.create({
+                name: name.trim(),
+                email: normalizedEmail,
+                password,
+                isVerified: true
             });
         }
+
+        const token = generateToken(user._id);
 
         return res.status(201).json({
             success: true,
-            message: 'Registration successful. OTP sent to your email.',
-            userId: user._id,
-            email: user.email
+            message: 'Registration successful',
+            token,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email
+            }
         });
 
     } catch (error) {
@@ -126,91 +104,13 @@ Please do not share this OTP with anyone.`;
 };
 
 // ========================================
-// VERIFY OTP
+// VERIFY OTP (NOT REQUIRED ANYMORE)
 // ========================================
 exports.verifyOTP = async (req, res) => {
-    try {
-        const { userId, otp } = req.body;
-
-        if (!userId || !otp) {
-            return res.status(400).json({
-                success: false,
-                message: 'User ID and OTP are required'
-            });
-        }
-
-        if (!/^\d{6}$/.test(String(otp))) {
-            return res.status(400).json({
-                success: false,
-                message: 'OTP must be 6 digits'
-            });
-        }
-
-        const user = await User.findById(userId);
-
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: 'User not found'
-            });
-        }
-
-        if (user.isVerified) {
-            return res.status(400).json({
-                success: false,
-                message: 'User already verified. Please login.'
-            });
-        }
-
-        if (!user.otp || !user.otpExpiry) {
-            return res.status(400).json({
-                success: false,
-                message: 'OTP not found. Please register again.'
-            });
-        }
-
-        if (new Date(user.otpExpiry).getTime() < Date.now()) {
-            return res.status(400).json({
-                success: false,
-                message: 'OTP expired. Please register again.'
-            });
-        }
-
-        if (user.otp !== String(otp)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid OTP'
-            });
-        }
-
-        const token = generateToken(user._id);
-
-        user.isVerified = true;
-        user.otp = undefined;
-        user.otpExpiry = undefined;
-
-        await user.save();
-
-        return res.status(200).json({
-            success: true,
-            message: 'Email verified successfully',
-            token,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email
-            }
-        });
-
-    } catch (error) {
-        console.error('OTP VERIFICATION ERROR:', error);
-
-        return res.status(500).json({
-            success: false,
-            message: 'Verification failed',
-            error: error.message
-        });
-    }
+    return res.status(400).json({
+        success: false,
+        message: 'OTP verification is disabled'
+    });
 };
 
 // ========================================
@@ -243,7 +143,7 @@ exports.loginUser = async (req, res) => {
         if (!user.isVerified) {
             return res.status(403).json({
                 success: false,
-                message: 'Please verify your email before login'
+                message: 'Please register again'
             });
         }
 
